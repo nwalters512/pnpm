@@ -3,6 +3,7 @@ import { stripVTControlCharacters } from 'node:util'
 import { colorizeSemverDiff } from '@pnpm/colorize-semver-diff'
 import type { OutdatedPackage } from '@pnpm/deps.inspection.outdated'
 import { semverDiff } from '@pnpm/semver-diff'
+import { lexCompare } from '@pnpm/util.lex-comparator'
 import { getBorderCharacters, table } from '@zkochan/table'
 import { and, groupBy, isEmpty, pickBy, pipe, pluck, uniqBy } from 'ramda'
 
@@ -19,6 +20,8 @@ type ChoiceGroup = Array<{
   choices: ChoiceRow[]
   disabled?: boolean
 }>
+
+const DEPENDENCY_GROUP_ORDER = ['dependencies', 'devDependencies', 'optionalDependencies'] as const
 
 export function getUpdateChoices (outdatedPkgsOfProjects: OutdatedPackage[], workspacesEnabled: boolean): ChoiceGroup {
   if (isEmpty(outdatedPkgsOfProjects)) {
@@ -48,10 +51,11 @@ export function getUpdateChoices (outdatedPkgsOfProjects: OutdatedPackage[], wor
   const header: string[] = Object.keys(pickBy(and, headerRow))
 
   const finalChoices: ChoiceGroup = []
-  for (const [depGroup, choiceRows] of Object.entries(groupPkgsByType)) {
+  for (const depGroup of DEPENDENCY_GROUP_ORDER) {
+    const choiceRows = groupPkgsByType[depGroup] ?? []
     if (choiceRows.length === 0) continue
     const rawChoices: RawChoice[] = []
-    for (const choice of choiceRows) {
+    for (const choice of choiceRows.slice().sort(compareOutdatedPkgs)) {
       // The list of outdated dependencies also contains deprecated packages
       // and entries from registries we cannot resolve against (no manifest).
       // We only want to show those dependencies that have a known newer version.
@@ -97,6 +101,13 @@ interface RawChoice {
   raw: string[]
   name: string
   disabled?: boolean
+}
+
+function compareOutdatedPkgs (pkg1: OutdatedPackage, pkg2: OutdatedPackage): number {
+  return lexCompare(pkg1.packageName, pkg2.packageName) ||
+    lexCompare(pkg1.workspace ?? '', pkg2.workspace ?? '') ||
+    lexCompare(pkg1.current ?? '', pkg2.current ?? '') ||
+    lexCompare(pkg1.latestManifest?.version ?? '', pkg2.latestManifest?.version ?? '')
 }
 
 function buildPkgChoice (outdatedPkg: OutdatedPackage, workspacesEnabled: boolean): RawChoice {

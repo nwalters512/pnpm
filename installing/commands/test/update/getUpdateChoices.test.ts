@@ -110,6 +110,11 @@ test('getUpdateChoices()', () => {
             value: '',
           },
           {
+            message: `foo                                                          1.0.1 ❯ 1.${chalk.yellowBright.bold('2.0')}                 `,
+            name: 'foo',
+            value: 'foo',
+          },
+          {
             message: `qar                                                          1.0.0 ❯ 1.${chalk.yellowBright.bold('2.0')}                 `,
             name: 'qar',
             value: 'qar',
@@ -118,11 +123,6 @@ test('getUpdateChoices()', () => {
             message: `zoo                                                          1.1.0 ❯ 1.${chalk.yellowBright.bold('2.0')}                 `,
             name: 'zoo',
             value: 'zoo',
-          },
-          {
-            message: `foo                                                          1.0.1 ❯ 1.${chalk.yellowBright.bold('2.0')}                 `,
-            name: 'foo',
-            value: 'foo',
           },
         ],
       },
@@ -176,4 +176,92 @@ test('getUpdateChoices() handles long version strings without wrapping', () => {
   // within the version string, which would break a plain substring match
   // when chalk has colors enabled.
   expect(stripVTControlCharacters(dataRow.message)).toContain('7.0.0-dev.20251214.1')
+})
+
+test('getUpdateChoices() sorts packages lexicographically within dependency groups', () => {
+  const [dependencies] = getUpdateChoices([
+    {
+      alias: 'zoo',
+      belongsTo: 'dependencies' as const,
+      current: '1.0.0',
+      latestManifest: {
+        name: 'zoo',
+        version: '2.0.0',
+      },
+      packageName: 'zoo',
+      wanted: '1.0.0',
+    },
+    {
+      alias: '@scope/bar',
+      belongsTo: 'dependencies' as const,
+      current: '1.0.0',
+      latestManifest: {
+        name: '@scope/bar',
+        version: '2.0.0',
+      },
+      packageName: '@scope/bar',
+      wanted: '1.0.0',
+    },
+    {
+      alias: 'foo',
+      belongsTo: 'dependencies' as const,
+      current: '1.0.0',
+      latestManifest: {
+        name: 'foo',
+        version: '2.0.0',
+      },
+      packageName: 'foo',
+      wanted: '1.0.0',
+    },
+  ], false)
+
+  expect(dependencies.choices.slice(1).map(choice => choice.name)).toStrictEqual([
+    '@scope/bar',
+    'foo',
+    'zoo',
+  ])
+})
+
+test('getUpdateChoices() sorts dependency groups consistently', () => {
+  const choices = getUpdateChoices([
+    {
+      alias: 'optional',
+      belongsTo: 'optionalDependencies' as const,
+      current: '1.0.0',
+      latestManifest: {
+        name: 'optional',
+        version: '2.0.0',
+      },
+      packageName: 'optional',
+      wanted: '1.0.0',
+    },
+    {
+      alias: 'dev',
+      belongsTo: 'devDependencies' as const,
+      current: '1.0.0',
+      latestManifest: {
+        name: 'dev',
+        version: '2.0.0',
+      },
+      packageName: 'dev',
+      wanted: '1.0.0',
+    },
+    {
+      alias: 'prod',
+      belongsTo: 'dependencies' as const,
+      current: '1.0.0',
+      latestManifest: {
+        name: 'prod',
+        version: '2.0.0',
+      },
+      packageName: 'prod',
+      wanted: '1.0.0',
+    },
+  ], false)
+
+  expect(choices.map(choice => choice.message)).toStrictEqual([
+    'dependencies',
+    'devDependencies',
+    'optionalDependencies',
+  ])
 })
